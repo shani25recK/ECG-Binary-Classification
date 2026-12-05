@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}About Project{% endblock %}
+{% block heading %}About Project{% endblock %}
+{% block subheading %}Objective, method, architecture and limitations{% endblock %}
+
+{% block content %}
+<div class="notice warning mb-4"><i class="bi bi-shield-exclamation"></i>
+  <div><span class="notice-title">Academic research prototype</span>{{ disclaimer }}</div></div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-bullseye"></i><h5>Project objective</h5></div>
+      <p>This project develops a web application that uses a custom <strong>Convolutional Neural Network (CNN)</strong> to perform <strong>binary classification of ECG images</strong> into two categories: <strong>Normal</strong> and <strong>Abnormal</strong>. A user uploads an ECG image and the trained model returns the predicted class, the confidence and the probability of both classes.</p>
+      <p class="mb-0">The dataset is supplied separately. The class folders are detected automatically and validated: exactly two classes must exist before training can start.</p>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-stack"></i><h5>Technology stack</h5></div>
+      {% for t in ['Python', 'Flask', 'TensorFlow / Keras', 'OpenCV', 'NumPy', 'Pandas', 'Matplotlib', 'Seaborn', 'Scikit-learn', 'HTML', 'CSS', 'JavaScript', 'Bootstrap '] %}<span class="tag">{{ t }}</span>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-diagram-3-fill"></i><h5>Workflow</h5></div>
+      <div class="step-item"><div class="step-badge">1</div><div><div class="step-title">Dataset validation</div><div class="step-desc">Detect class folders in <code>{{ dataset_dir }}/train</code> and <code>/test</code>, count images, require exactly 2 classes.</div></div></div>
+      <div class="step-item"><div class="step-badge">2</div><div><div class="step-title">Preprocessing</div><div class="step-desc">RGB conversion, resize to {{ cfg.image_size[0] }}&times;{{ cfg.image_size[1] }}, pixel normalisation to [0, 1].</div></div></div>
+      <div class="step-item"><div class="step-badge">3</div><div><div class="step-title">Training</div><div class="step-desc">Stratified train / validation split, augmentation on training data only, Adam + binary cross-entropy, EarlyStopping, ModelCheckpoint, ReduceLROnPlateau.</div></div></div>
+      <div class="step-item"><div class="step-badge">4</div><div><div class="step-title">Evaluation</div><div class="step-desc">Held-out test set: accuracy, precision, recall, F1, confusion matrix, classification report.</div></div></div>
+      <div class="step-item"><div class="step-badge">5</div><div><div class="step-title">Prediction</div><div class="step-desc">The saved model and class-label mapping are reused by the web app; no retraining on launch.</div></div></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-cpu-fill"></i><h5>CNN architecture</h5></div>
+      <div class="table-responsive">
+      <table class="table-clean">
+        <thead><tr><th>Stage</th><th>Layers</th></tr></thead>
+        <tbody>
+          <tr><td>Input</td><td>{{ cfg.image_size[0] }}&times;{{ cfg.image_size[1] }}&times;3 RGB image</td></tr>
+          <tr><td>Augmentation</td><td>Rotation, translation, zoom, contrast (training only){% if not cfg.augmentation %} &mdash; disabled{% endif %}</td></tr>
+          <tr><td>Conv blocks &times; {{ cfg.conv_filters | length }}</td><td>[Conv3&times;3 &rarr; BatchNorm &rarr; ReLU] &times; 2 &rarr; MaxPool &rarr; Dropout({{ cfg.conv_dropout }}); filters {{ cfg.conv_filters | join(' / ') }}</td></tr>
+          <tr><td>Pooling</td><td>Global Average Pooling</td></tr>
+          <tr><td>Dense</td><td>Dense({{ cfg.dense_units }}, ReLU) &rarr; BatchNorm &rarr; Dropout({{ cfg.dense_dropout }})</td></tr>
+          <tr><td>Output</td><td>Dense(1, <strong>sigmoid</strong>) = P(positive class)</td></tr>
+          <tr><td>Training</td><td>Adam (lr {{ cfg.learning_rate }}), binary cross-entropy, batch {{ cfg.batch_size }}, up to {{ cfg.max_epochs }} epochs</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="text-muted small mt-3 mb-0">These values are read from <code>config.py</code>; edit that file to change the training setup.</p>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-shield-check"></i><h5>Methodological safeguards</h5></div>
+      <ul class="mb-0">
+        <li>Test images are never used for training or validation; the validation set is a stratified split of the training folder.</li>
+        <li>Identical files shared by train and test are detected and reported.</li>
+        <li>The class-to-output mapping is saved to <code>models/class_labels.json</code> and reused at prediction time.</li>
+        <li>All displayed metrics come from the saved training history and test evaluation. Nothing is simulated.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-exclamation-triangle-fill"></i><h5>Limitations</h5></div>
+      <ul class="mb-0">
+        <li>Not clinically validated; must not be used for diagnosis or treatment decisions.</li>
+        <li>Results depend entirely on the dataset used for training; performance on other ECG sources (devices, scanners, photos) can differ greatly.</li>
+        <li>The model does not check whether an uploaded image is really an ECG. Any image will receive a prediction.</li>
+        <li>Binary labels hide the many distinct ECG abnormalities; the model gives no explanation for its output.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

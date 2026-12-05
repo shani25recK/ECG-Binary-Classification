@@ -1,0 +1,18 @@
+{
+  "class_names": [
+    "Normal",
+    "Abnormal"
+  ],
+  "class_indices": {
+    "Normal": 0,
+    "Abnormal": 1
+  },
+  "positive_class": "Abnormal",
+  "negative_class": "Normal",
+  "threshold": 0.5,
+  "image_size": [
+    224,
+    224
+  ],
+  "saved_at": "2026-12-05T19:44:29"
+}

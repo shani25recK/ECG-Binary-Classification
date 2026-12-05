@@ -1,0 +1,12 @@
+Positive class: Abnormal | threshold: 0.5
+
+              precision    recall  f1-score   support
+
+      Normal     0.9615    0.8621    0.9091        29
+    Abnormal     0.9200    0.9787    0.9485        47
+
+    accuracy                         0.9342        76
+   macro avg     0.9408    0.9204    0.9288        76
+weighted avg     0.9359    0.9342    0.9334        76
+
+Test accuracy: 0.9342

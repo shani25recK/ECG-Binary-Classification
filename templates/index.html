@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}Home Dashboard{% endblock %}
+{% block heading %}Home Dashboard{% endblock %}
+{% block subheading %}Overview of the dataset, model and project status{% endblock %}
+
+{% block content %}
+{% set ds = dataset %}
+<section class="hero fade-up mb-4">
+  <svg class="hero-wave" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 70h120l18-34 26 78 24-96 22 52h60l18-24 22 48 20-28h270" fill="none" stroke="#6cc1ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="position-relative">
+    <h1>{{ project_title }}</h1>
+    <p>A Convolutional Neural Network that classifies ECG images into <strong>Normal</strong> or <strong>Abnormal</strong>. Upload an ECG image and receive class probabilities from the trained model.</p>
+    <div class="mb-3">
+      <span class="chip"><i class="bi bi-diagram-2"></i> Binary Classification</span>
+      <span class="chip"><i class="bi bi-cpu"></i> Custom CNN</span>
+      <span class="chip"><i class="bi bi-filetype-py"></i> Flask + TensorFlow/Keras</span>
+    </div>
+    <a href="{{ url_for('predict') }}" class="btn btn-light fw-semibold px-4"><i class="bi bi-upload me-1"></i> Classify an ECG</a>
+    <a href="{{ url_for('about') }}" class="btn btn-outline-light ms-1">About the project</a>
+  </div>
+</section>
+
+{% if model.status == 'not_trained' %}
+<div class="notice danger mb-4 fade-up" style="--d:.05s">
+  <i class="bi bi-x-octagon-fill"></i>
+  <div><span class="notice-title">MODEL NOT TRAINED YET</span>
+  No trained model was found. Add your dataset, then run <code>python -m training.train</code>. No predictions or accuracy values are shown until a model has been trained and evaluated.</div>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6 col-xl-3 fade-up" style="--d:.05s">
+    <div class="stat-card"><div class="stat-icon {{ {'not_trained':'red','trained':'amber','evaluated':'green'}[model.status] }}"><i class="bi bi-cpu-fill"></i></div>
+      <div><div class="stat-label">Model training status</div><div class="stat-value small">{{ model.label }}</div></div></div>
+  </div>
+  <div class="col-12 col-md-6 col-xl-3 fade-up" style="--d:.1s">
+    <div class="stat-card"><div class="stat-icon"><i class="bi bi-diagram-2-fill"></i></div>
+      <div><div class="stat-label">Classification type</div><div class="stat-value small">Binary Classification</div><div class="stat-note">Sigmoid output &middot; BCE loss</div></div></div>
+  </div>
+  <div class="col-6 col-xl-3 fade-up" style="--d:.15s">
+    <div class="stat-card"><div class="stat-icon navy"><i class="bi bi-tags-fill"></i></div>
+      <div><div class="stat-label">Total classes</div><div class="stat-value">2</div></div></div>
+  </div>
+  <div class="col-6 col-xl-3 fade-up" style="--d:.2s">
+    <div class="stat-card"><div class="stat-icon {{ 'green' if model.accuracy is not none else 'amber' }}"><i class="bi bi-bullseye"></i></div>
+      <div><div class="stat-label">Model accuracy (test)</div>
+        {% if model.accuracy is not none %}<div class="stat-value">{{ model.accuracy | pct }}</div>
+        {% else %}<div class="stat-value small">Not evaluated</div><div class="stat-note">Shown after evaluation</div>{% endif %}</div></div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% for c in ds.display_classes %}
+  <div class="col-6 col-xl-3 fade-up" style="--d:{{ 0.25 + loop.index0 * 0.05 }}s">
+    <div class="stat-card"><div class="stat-icon {{ 'green' if loop.first else 'red' }}"><i class="bi {{ 'bi-heart-fill' if loop.first else 'bi-heartbreak-fill' }}"></i></div>
+      <div><div class="stat-label">{{ c.name }} images</div><div class="stat-value">{{ c.total | intfmt }}</div><div class="stat-note">train + test</div></div></div>
+  </div>
+  {% endfor %}
+  <div class="col-6 col-xl-3 fade-up" style="--d:.35s">
+    <div class="stat-card"><div class="stat-icon"><i class="bi bi-collection-fill"></i></div>
+      <div><div class="stat-label">Training images</div><div class="stat-value">{{ ds.train_total | intfmt if ds.has_data else '—' }}</div></div></div>
+  </div>
+  <div class="col-6 col-xl-3 fade-up" style="--d:.4s">
+    <div class="stat-card"><div class="stat-icon"><i class="bi bi-clipboard2-check-fill"></i></div>
+      <div><div class="stat-label">Testing images</div><div class="stat-value">{{ ds.test_total | intfmt if ds.has_data else '—' }}</div></div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7 fade-up" style="--d:.45s">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-bar-chart-fill"></i><h5>Class distribution</h5></div>
+      {% if ds.has_data %}
+        <div class="chart-box"><canvas id="classChart" aria-label="Class distribution chart" role="img"></canvas></div>
+      {% else %}
+        <div class="empty-state"><i class="bi bi-inbox"></i>No dataset detected yet.<br>Add images to <code>dataset/train</code> and <code>dataset/test</code> to see the distribution.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5 fade-up" style="--d:.5s">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-list-check"></i><h5>Setup progress</h5></div>
+      <div class="step-item {{ 'done' if ds.valid }}">
+        <div class="step-badge">{% if ds.valid %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}</div>
+        <div><div class="step-title">Dataset added &amp; valid</div>
+          <div class="step-desc">{% if ds.valid %}Two classes found in train and test.{% else %}Copy your images into <code>dataset/</code>. <a href="{{ url_for('dataset') }}">See details</a>{% endif %}</div></div>
+      </div>
+      <div class="step-item {{ 'done' if model.status != 'not_trained' }}">
+        <div class="step-badge">{% if model.status != 'not_trained' %}<i class="bi bi-check-lg"></i>{% else %}2{% endif %}</div>
+        <div><div class="step-title">CNN trained</div>
+          <div class="step-desc">{% if model.status != 'not_trained' %}Model saved in <code>models/</code>{% if history %} &middot; {{ history.epochs_run }} epochs{% endif %}.{% else %}Run <code>python -m training.train</code>{% endif %}</div></div>
+      </div>
+      <div class="step-item {{ 'done' if model.status == 'evaluated' }}">
+        <div class="step-badge">{% if model.status == 'evaluated' %}<i class="bi bi-check-lg"></i>{% else %}3{% endif %}</div>
+        <div><div class="step-title">Model evaluated</div>
+          <div class="step-desc">{% if model.status == 'evaluated' %}<a href="{{ url_for('performance') }}">View performance</a>{% else %}Run <code>python -m training.evaluate</code>{% endif %}</div></div>
+      </div>
+      <div class="step-item {{ 'done' if model.status != 'not_trained' }}">
+        <div class="step-badge">{% if model.status != 'not_trained' %}<i class="bi bi-check-lg"></i>{% else %}4{% endif %}</div>
+        <div><div class="step-title">Classify ECG images</div>
+          <div class="step-desc"><a href="{{ url_for('predict') }}">Open the upload page</a></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notice info mt-4"><i class="bi bi-shield-exclamation"></i><div><span class="notice-title">Research prototype</span>{{ disclaimer }}</div></div>
+{% endblock %}
+
+{% block scripts %}
+{% if dataset.has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>renderClassDistribution('classChart', {{ dataset.chart | tojson }});</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Dataset Information{% endblock %}
+{% block heading %}Dataset Information{% endblock %}
+{% block subheading %}Automatic class detection and validation of the ECG dataset{% endblock %}
+
+{% block content %}
+{% set ds = dataset %}
+
+{% if ds.valid %}
+<div class="notice success mb-4"><i class="bi bi-check-circle-fill"></i>
+  <div><span class="notice-title">Dataset is valid</span>
+  Exactly 2 classes were detected in <code>{{ train_dir }}</code> and <code>{{ test_dir }}</code>.
+  Label mapping: <strong>0 = {{ ds.negative_class }}</strong>, <strong>1 = {{ ds.positive_class }}</strong> (positive class, single sigmoid output).</div></div>
+{% else %}
+<div class="notice danger mb-4"><i class="bi bi-x-octagon-fill"></i>
+  <div><span class="notice-title">Dataset is not ready &mdash; training cannot start</span>
+  <ul>{% for e in ds.errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>
+{% endif %}
+
+{% for w in ds.warnings %}
+<div class="notice warning mb-3"><i class="bi bi-exclamation-triangle-fill"></i><div>{{ w }}</div></div>
+{% endfor %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-collection-fill"></i></div><div><div class="stat-label">Training images</div><div class="stat-value">{{ ds.train_total | intfmt if ds.has_data else '—' }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-clipboard2-check-fill"></i></div><div><div class="stat-label">Testing images</div><div class="stat-value">{{ ds.test_total | intfmt if ds.has_data else '—' }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon navy"><i class="bi bi-tags-fill"></i></div><div><div class="stat-label">Classes detected</div><div class="stat-value">{{ ds.class_stats | length }} <span class="stat-note">/ 2 required</span></div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-sliders"></i></div><div><div class="stat-label">Validation split</div><div class="stat-value">{{ val_split }}%</div><div class="stat-note">stratified, from train</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-table"></i><h5>Class-wise image distribution</h5></div>
+      {% if ds.class_stats %}
+      <div class="table-responsive">
+        <table class="table-clean">
+          <thead><tr><th>Class</th><th class="num">Train</th><th class="num">Test</th><th class="num">Total</th><th class="num">Share</th></tr></thead>
+          <tbody>
+          {% for c in ds.class_stats %}
+            <tr><td><strong>{{ c.name }}</strong>{% if ds.positive_class == c.name %} <span class="tag ms-1">positive class</span>{% endif %}</td>
+              <td class="num">{{ c.train | intfmt }}</td><td class="num">{{ c.test | intfmt }}</td><td class="num">{{ c.total | intfmt }}</td><td class="num">{{ c.share }}%</td></tr>
+          {% endfor %}
+            <tr><td><strong>Total</strong></td><td class="num"><strong>{{ ds.train_total | intfmt }}</strong></td><td class="num"><strong>{{ ds.test_total | intfmt }}</strong></td><td class="num"><strong>{{ ds.grand_total | intfmt }}</strong></td><td class="num">100%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state"><i class="bi bi-inbox"></i>No class folders detected yet.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-bar-chart-fill"></i><h5>Class distribution chart</h5></div>
+      {% if ds.has_data %}<div class="chart-box"><canvas id="classChart" role="img" aria-label="Class distribution chart"></canvas></div>
+      {% else %}<div class="empty-state"><i class="bi bi-bar-chart"></i>The chart appears once images are added.</div>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-folder2-open"></i><h5>Expected folder structure</h5></div>
+      <pre class="code-block">{{ structure }}</pre>
+      <ul class="text-muted small mt-3 mb-0">
+        <li>Exactly <strong>two</strong> class folders in both <code>train</code> and <code>test</code>, with identical names.</li>
+        <li>At least {{ min_images }} training images per class. Supported: JPG, JPEG, PNG (BMP / TIFF also read).</li>
+        <li>The test set is never used for training or validation.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card-soft">
+      <!-- <div class="card-title-row"><i class="bi bi-terminal-fill"></i><h5>Check your dataset</h5></div>
+      <p class="text-muted">After copying the images into the <code>dataset</code> folder, validate it from the terminal:</p>
+      <pre class="code-block">python -m utils.dataset_utils</pre>
+      <p class="text-muted mt-3 mb-2">Then train the model:</p>
+      <pre class="code-block">python -m training.train</pre>
+      <p class="text-muted small mt-3 mb-0">This page re-scans the folders on every reload.</p>
+    </div> -->
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if dataset.has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>renderClassDistribution('classChart', {{ dataset.chart | tojson }});</script>
+{% endif %}
+{% endblock %}

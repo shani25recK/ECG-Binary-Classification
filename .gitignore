@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.log
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Dataset - do not upload raw dataset
+dataset/
+
+# Local environment variables
+.env
+.env.*
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+# Unnecessary model backups
+models/ecg_cnn_best_checkpoint.keras
+models/ecg_cnn_model_bn_backup.keras
+
+# Local diagnostic scripts
+check_model_behavior.py
+diagnose_bn.py
+inspect_samples.py
+tempCodeRunnerFile.py

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Model Performance{% endblock %}
+{% block heading %}Model Performance{% endblock %}
+{% block subheading %}Metrics calculated from real training and test results{% endblock %}
+
+{% macro graph(g, cols='col-lg-6') %}
+<div class="{{ cols }}">
+  <div class="card-soft">
+    <h6>{{ g.title }}</h6>
+    {% if g.exists %}<img class="graph-img" src="{{ url_for('results_file', filename=g.rel) }}?v={{ g.mtime }}" alt="{{ g.title }}">
+    {% else %}<div class="empty-state"><i class="bi bi-image"></i>Not available yet.</div>{% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% if model.status == 'not_trained' %}
+<div class="card-soft text-center py-5">
+  <i class="bi bi-x-octagon-fill" style="font-size:3.2rem;color:var(--danger)"></i>
+  <h2 class="mt-3" style="color:var(--danger)">MODEL NOT TRAINED YET</h2>
+  <p class="text-muted mx-auto" style="max-width:560px">No trained model was found, so there are no metrics to display. Performance figures only appear after the CNN has been trained and evaluated on your dataset &mdash; nothing here is simulated.</p>
+  <div class="mx-auto text-start" style="max-width:420px"><pre class="code-block">python -m utils.dataset_utils
+python -m training.train
+python -m training.evaluate</pre></div>
+  <a class="btn btn-primary mt-4 mx-auto" style="width:max-content" href="{{ url_for('dataset') }}"><i class="bi bi-database me-1"></i> Check dataset</a>
+</div>
+
+{% else %}
+
+{% if model.status == 'trained' %}
+<div class="notice warning mb-4"><i class="bi bi-hourglass-split"></i>
+  <div><span class="notice-title">Model trained &mdash; not evaluated yet</span>
+  Run <code>python -m training.evaluate</code> to compute test accuracy, precision, recall, F1-score and the confusion matrix. Training results are shown below.</div></div>
+{% endif %}
+
+{% if history %}
+<h5 class="mb-3">Training results <span class="text-muted fs-6 fw-normal">(final epoch {{ history.epochs_run }} &middot; best epoch {{ history.best_epoch }} by validation loss)</span></h5>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon"><i class="bi bi-graph-up-arrow"></i></div><div><div class="stat-label">Training accuracy</div><div class="stat-value">{{ history.final.accuracy | pct }}</div><div class="stat-note">best-epoch: {{ history.best.accuracy | pct }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-check2-circle"></i></div><div><div class="stat-label">Validation accuracy</div><div class="stat-value">{{ history.final.val_accuracy | pct }}</div><div class="stat-note">best-epoch: {{ history.best.val_accuracy | pct }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-graph-down-arrow"></i></div><div><div class="stat-label">Training loss</div><div class="stat-value">{{ history.final.loss | num }}</div><div class="stat-note">best-epoch: {{ history.best.loss | num }}</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-activity"></i></div><div><div class="stat-label">Validation loss</div><div class="stat-value">{{ history.final.val_loss | num }}</div><div class="stat-note">best-epoch: {{ history.best.val_loss | num }}</div></div></div></div>
+</div>
+{% endif %}
+
+{% if evaluation %}
+{% set ev = evaluation %}
+{% set pos = ev.positive_class %}{% set neg = ev.negative_class %}
+<div class="notice info mb-4"><i class="bi bi-info-circle-fill"></i>
+  <div><span class="notice-title">Positive class: {{ pos }}</span>
+  The model's single sigmoid output is P({{ pos }}). Samples with P &ge; {{ ev.threshold }} are predicted as {{ pos }}, otherwise {{ neg }}. The headline precision / recall / F1 below refer to the positive class ({{ pos }}); both classes are listed in the table.</div></div>
+
+<h5 class="mb-3">Test results <span class="text-muted fs-6 fw-normal">({{ ev.num_test_images | intfmt }} test images &middot; evaluated {{ ev.evaluated_at.replace('T', ' ') }})</span></h5>
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-bullseye"></i></div><div><div class="stat-label">Test accuracy</div><div class="stat-value">{{ ev.test_accuracy | pct }}</div></div></div></div>
+  <div class="col-6 col-xl"><div class="stat-card"><div class="stat-icon"><i class="bi bi-crosshair"></i></div><div><div class="stat-label">Precision ({{ pos }})</div><div class="stat-value">{{ ev.positive_class_metrics.precision | pct }}</div></div></div></div>
+  <div class="col-6 col-xl"><div class="stat-card"><div class="stat-icon"><i class="bi bi-search-heart"></i></div><div><div class="stat-label">Recall ({{ pos }})</div><div class="stat-value">{{ ev.positive_class_metrics.recall | pct }}</div></div></div></div>
+  <div class="col-6 col-xl"><div class="stat-card"><div class="stat-icon navy"><i class="bi bi-intersect"></i></div><div><div class="stat-label">F1-score ({{ pos }})</div><div class="stat-value">{{ ev.positive_class_metrics.f1 | pct }}</div></div></div></div>
+  <div class="col-6 col-xl"><div class="stat-card"><div class="stat-icon amber"><i class="bi bi-graph-up"></i></div><div><div class="stat-label">ROC AUC</div><div class="stat-value">{{ ev.roc_auc | num(3) }}</div><div class="stat-note">test loss {{ ev.test_loss | num }}</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-table"></i><h5>Class-wise metrics</h5></div>
+      <div class="table-responsive">
+      <table class="table-clean">
+        <thead><tr><th>Class</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1-score</th><th class="num">Support</th></tr></thead>
+        <tbody>
+        {% for name in ev.class_names %}{% set m = ev.per_class[name] %}
+          <tr><td><strong>{{ name }}</strong>{% if name == pos %} <span class="tag ms-1">positive</span>{% endif %}</td>
+            <td class="num">{{ m.precision | pct }}</td><td class="num">{{ m.recall | pct }}</td><td class="num">{{ m.f1 | pct }}</td><td class="num">{{ m.support }}</td></tr>
+        {% endfor %}
+          <tr><td>Macro average</td><td class="num">{{ ev.macro_avg.precision | pct }}</td><td class="num">{{ ev.macro_avg.recall | pct }}</td><td class="num">{{ ev.macro_avg.f1 | pct }}</td><td class="num">{{ ev.macro_avg.support }}</td></tr>
+          <tr><td>Weighted average</td><td class="num">{{ ev.weighted_avg.precision | pct }}</td><td class="num">{{ ev.weighted_avg.recall | pct }}</td><td class="num">{{ ev.weighted_avg.f1 | pct }}</td><td class="num">{{ ev.weighted_avg.support }}</td></tr>
+        </tbody>
+      </table>
+      </div>
+      {% if ev.specificity is not none %}<p class="text-muted small mt-3 mb-0">Sensitivity (recall of {{ pos }}): {{ ev.positive_class_metrics.recall | pct }} &middot; Specificity (recall of {{ neg }}): {{ ev.specificity | pct }}</p>{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-soft">
+      <div class="card-title-row"><i class="bi bi-grid-3x3-gap-fill"></i><h5>Confusion matrix</h5></div>
+      {% set c = ev.confusion_matrix_cells %}
+      <div class="cm-grid" role="table" aria-label="Confusion matrix">
+        <div></div><div class="cm-head">Predicted<br>{{ neg }}</div><div class="cm-head">Predicted<br>{{ pos }}</div>
+        <div class="cm-head">True<br>{{ neg }}</div><div class="cm-cell cm-good">{{ c.tn }}<small>true negative</small></div><div class="cm-cell cm-bad">{{ c.fp }}<small>false positive</small></div>
+        <div class="cm-head">True<br>{{ pos }}</div><div class="cm-cell cm-bad">{{ c.fn }}<small>false negative</small></div><div class="cm-cell cm-good">{{ c.tp }}<small>true positive</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {{ graph(graphs.confusion) }}
+  {{ graph(graphs.distribution) }}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  {{ graph(graphs.accuracy) }}
+  {{ graph(graphs.loss) }}
+</div>
+
+{% if evaluation %}
+<div class="card-soft">
+  <div class="card-title-row"><i class="bi bi-file-text-fill"></i><h5>Classification report</h5></div>
+  <pre class="report">{{ evaluation.classification_report_text }}</pre>
+  <p class="text-muted small mt-3 mb-0">Files saved in <code>results/reports/</code>: evaluation_results.json, classification_report.txt, test_predictions.csv, training_history.json / .csv</p>
+</div>
+{% endif %}
+
+{% endif %}
+{% endblock %}
