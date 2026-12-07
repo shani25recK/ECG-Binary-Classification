@@ -8,9 +8,6 @@ venv/
 .venv/
 env/
 
-# Dataset - do not upload raw dataset
-dataset/
-
 # Local environment variables
 .env
 .env.*
